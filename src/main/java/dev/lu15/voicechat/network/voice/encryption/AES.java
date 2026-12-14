@@ -10,7 +10,7 @@ import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
-import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import net.minestom.server.network.NetworkBuffer;
 import org.jetbrains.annotations.NotNull;
@@ -20,8 +20,10 @@ public final class AES {
     private AES() {}
 
     private static final @NotNull Random RANDOM = new SecureRandom();
-    private static final @NotNull String CIPHER = "AES/CBC/PKCS5Padding";
+    private static final @NotNull String CIPHER = "AES/GCM/NoPadding";
     private static final int UUID_LENGTH = 16;
+    private static final int IV_LENGTH = 12;
+    private static final int TAG_BITS = 128;
 
     public static byte @NotNull[] getBytesFromUuid(@NotNull UUID uuid) {
         NetworkBuffer buffer = NetworkBuffer.staticBuffer(UUID_LENGTH);
@@ -32,7 +34,7 @@ public final class AES {
     }
 
     private static byte @NotNull[] generateIv() {
-        byte[] iv = new byte[UUID_LENGTH];
+        byte[] iv = new byte[IV_LENGTH];
         RANDOM.nextBytes(iv);
         return iv;
     }
@@ -43,7 +45,7 @@ public final class AES {
 
     public static byte @NotNull[] encrypt(@NotNull UUID secret, byte @NotNull[] data) throws NoSuchPaddingException, NoSuchAlgorithmException, InvalidAlgorithmParameterException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
         byte[] iv = generateIv();
-        IvParameterSpec spec = new IvParameterSpec(iv);
+        GCMParameterSpec spec = new GCMParameterSpec(TAG_BITS, iv);
         Cipher cipher = Cipher.getInstance(CIPHER);
         cipher.init(Cipher.ENCRYPT_MODE, createKey(secret), spec);
 
@@ -56,13 +58,13 @@ public final class AES {
     }
 
     public static byte @NotNull[] decrypt(@NotNull UUID secret, byte @NotNull[] result) throws NoSuchPaddingException, NoSuchAlgorithmException, InvalidAlgorithmParameterException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
-        byte[] iv = new byte[UUID_LENGTH];
+        byte[] iv = new byte[IV_LENGTH];
         System.arraycopy(result, 0, iv, 0, iv.length);
 
         byte[] data = new byte[result.length - iv.length];
         System.arraycopy(result, iv.length, data, 0, data.length);
 
-        IvParameterSpec spec = new IvParameterSpec(iv);
+        GCMParameterSpec spec = new GCMParameterSpec(TAG_BITS, iv);
         Cipher cipher = Cipher.getInstance(CIPHER);
         cipher.init(Cipher.DECRYPT_MODE, createKey(secret), spec);
 
